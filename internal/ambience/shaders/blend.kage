@@ -1,0 +1,14 @@
+func shade(uv vec2,p vec2,a float,time float)vec3{
+ t:=time*0.575
+ color:=Paper*0.16
+ weight:=0.16
+ for i:=0;i<4;i++{
+  fi:=float(i)
+  center:=vec2(sin(fi*2.17+t*0.13+1),cos(fi*1.63-t*0.11))*0.437
+  d:=p*1.26-center
+  k:=exp(-dot(d,d)*9.312)
+  color+=palette(fi/3)*k
+  weight+=k
+ }
+ return color/weight
+}

@@ -1,0 +1,10 @@
+* text=auto
+*.go text eol=lf
+*.ps1 text eol=lf
+*.ts binary
+*.webp binary
+*.jpg binary
+*.png binary
+*.gif binary
+*.flv binary
+*.mp4 binary

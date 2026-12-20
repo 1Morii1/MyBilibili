@@ -1,0 +1,10 @@
+func shade(uv vec2,p vec2,a float,time float)vec3{
+ t:=time*0.45
+ q:=p*2.4
+ for j:=1;j<5;j++{
+  i:=float(j)
+  q.x+=0.7175/i*cos(i*2.4*q.y+t*0.8+1)
+  q.y+=0.7175/i*cos(i*1.7*q.x+t*0.6)
+ }
+ return palette(0.5+0.5*sin(q.x+q.y))
+}

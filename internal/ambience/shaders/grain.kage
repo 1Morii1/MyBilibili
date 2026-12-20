@@ -1,0 +1,9 @@
+func shade(uv vec2,v vec2,a float,time float)vec3{
+ t:=time*0.03
+ p:=uv*vec2(a,1)
+ n:=fbm(p*1.2+vec2(t,-t*0.7))
+ m:=fbm(p*0.8-vec2(t*0.5,t))
+ col:=mix(A,B,smoothstep(0.25,0.75,n))
+ col=mix(col,C,smoothstep(0.5,0.85,m)*0.8)
+ return mix(Paper,col,smoothstep(-0.1,0.9,uv.y*0.6+n*0.7))+(hash(floor(uv*rectSize()))-0.5)*0.035
+}

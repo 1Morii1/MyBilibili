@@ -1,0 +1,10 @@
+func shade(uv vec2,p vec2,a float,time float)vec3{
+ t:=time*0.5
+ q:=p*1.26+vec2(0,0.58)
+ angle:=atan2(q.y,q.x)
+ radius:=length(q)
+ n:=fbm(vec2(angle*1.808+1,radius*1.7-t*0.08))
+ rays:=pow(max(0,sin(angle*11.3+n*5+t*0.16)),5)
+ rays*=exp(-radius*1.15)*(1-smoothstep(0.05,1.1,radius))
+ return palette(rays*1.15+exp(-radius*7.32)*0.53)
+}

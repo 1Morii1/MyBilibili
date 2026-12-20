@@ -1,0 +1,9 @@
+func shade(uv vec2,p vec2,a float,time float)vec3{
+ t:=time*0.575
+ q:=p*1.26
+ q.x+=sin(q.y*2.1+t*0.2)*0.192
+ q.y+=cos(q.x*2.7-t*0.17)*0.151
+ wave:=0.5+0.5*sin(q.x*2.8+q.y*1.9+fbm(q*2)*3)
+ coarse:=hash(floor((uv+t*0.002)*105.6)+1)
+ return palette(wave+(coarse-0.5)*0.0252)
+}

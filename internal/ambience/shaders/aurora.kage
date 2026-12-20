@@ -1,0 +1,9 @@
+func shade(uv vec2,v vec2,a float,t float)vec3{
+ p:=uv*vec2(a,1)
+ w:=fbm(vec2(p.x*1.4+t*0.05,t*0.03))
+ band:=smoothstep(0,0.55,uv.y-0.18+w*0.35)*(1-smoothstep(0.45,1.05,uv.y+w*0.25))
+ rays:=0.55+0.45*sin(p.x*9+w*6+t*0.15)
+ col:=mix(A,B,smoothstep(0.2,0.8,w))
+ col=mix(col,C,smoothstep(0.55,1,uv.y+w*0.3))
+ return mix(Paper,col,band*rays*0.9)
+}

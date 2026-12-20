@@ -1,0 +1,10 @@
+func shade(uv vec2,v vec2,a float,time float)vec3{
+ t:=-time*0.6
+ p:=vec2(-0.174*v.x+0.985*v.y,-0.985*v.x-0.174*v.y)*1.74+vec2(0.11,0.08)
+ p+=0.124*vec2(sin(t*0.31),cos(t*0.23))
+ p+=0.048*(vec2(fbm(p*1.92+19),fbm(p*1.92+vec2(5.2,1.3)))-0.5)
+ q:=vec2(fbm(p+t*0.08),fbm(p+vec2(5.2,1.3)-t*0.06))
+ r:=vec2(fbm(p+5.32*q+vec2(1.7,9.2)),fbm(p+5.32*q+vec2(8.3,2.8)))
+ col:=palette(fbm(p+3*r+19))
+ return max(vec3(0),col*1.06-0.055)
+}

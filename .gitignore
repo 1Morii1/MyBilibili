@@ -1,0 +1,17 @@
+/dist/
+/build/
+/data/
+/bundle/
+/.local/
+/.env
+/.env.*
+*.log
+*.tmp
+*.dll
+**/bilibili-session*.json
+**/settings.json
+# Unused fixtures from unrelated upstream clients
+/testdata/abogus_browser.json
+/testdata/weread/
+*.syso
+*.exe
