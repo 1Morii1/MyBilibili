@@ -38,6 +38,8 @@ type preferences struct {
 	History                                        []record
 }
 type app struct {
+	inbox                          *inboxState
+	studio                         authorProfile
 	intro                          reveal
 	commentImage                   *ui.Bitmap
 	people                         peopleState
@@ -113,7 +115,7 @@ func Run(dir string, icon []byte, arg string, prepareMPV func(string) (string, e
 		return err
 	}
 	mygo.App.SetName("MyBilibili")
-	mygo.App.SetVersion("1.4.0")
+	mygo.App.SetVersion("1.5.0")
 	for _, key := range []mygo.PathName{mygo.PathUserData, mygo.PathCache, mygo.PathLogs, mygo.PathTemp} {
 		p := filepath.Join(dir, string(key))
 		if err := os.MkdirAll(p, 0700); err != nil {

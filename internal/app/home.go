@@ -187,13 +187,19 @@ func (a *app) browse(c *ui.Context, f *feed) {
 			})
 			ui.Row(c.Key("switcher")).Height(37).Gap(24).AlignItems(ui.Center).Children(func() {
 				switch {
-				case f.kind == search || f.kind == anime && f.term != "":
-					for _, name := range []string{search, anime} {
-						if a.tab(c, choose(name == search, "视频", anime), name == f.kind) {
+				case f.kind == search || (f.kind == anime || f.kind == livePage) && f.term != "":
+					for _, name := range []string{search, anime, livePage} {
+						if a.tab(c, choose(name == search, "视频", name), name == f.kind) {
 							a.goTo(route{kind: name, term: f.term}, true)
 						}
 					}
 					ui.Text(c, "“"+f.term+"”").FontSize(14).SingleLine().TextColor(a.sub).MaxWidth(w * .38)
+				case f.kind == livePage || f.kind == liveFollow:
+					for _, tab := range []string{livePage, liveFollow} {
+						if a.tab(c, tab, f.kind == tab) && f.kind != tab {
+							a.goTo(route{kind: tab}, true)
+						}
+					}
 				case f.kind == history || f.kind == cloud:
 					for _, name := range []string{history, cloud} {
 						if a.tab(c, choose(name == history, "本地历史", cloud), name == f.kind) {
@@ -246,7 +252,7 @@ func (a *app) browse(c *ui.Context, f *feed) {
 						ui.Spinner(c).Size(24, 24).TextColor(a.accent)
 					case f.err != "":
 						ui.Text(c, f.err).TextColor(a.sub).FontSize(14)
-						if !a.api.LoggedIn() && (f.kind == cloud || f.kind == updates || f.kind == later || f.kind == fav) {
+						if !a.api.LoggedIn() && (f.kind == liveFollow || f.kind == cloud || f.kind == updates || f.kind == later || f.kind == fav) {
 							if a.pill(c, "扫码登录", true) {
 								a.login()
 							}

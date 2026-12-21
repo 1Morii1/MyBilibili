@@ -109,7 +109,7 @@ func (a *app) settingsView(c *ui.Context) {
 				}
 			})
 			if h > 610 {
-				ui.Text(c, "MyBilibili   /   1.4.0").Font("Segoe UI").FontSize(11.5).TextColor(a.sub).Padding(3, 10)
+				ui.Text(c, "MyBilibili   /   1.5.0").Font("Segoe UI").FontSize(11.5).TextColor(a.sub).Padding(3, 10)
 			}
 		})
 		ui.Box(c).Width(1).Background(a.well)

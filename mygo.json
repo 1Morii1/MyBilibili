@@ -1,6 +1,6 @@
 {
  "name":"MyBilibili",
- "version":"1.4.0",
+ "version":"1.5.0",
  "identifier":"local.mybilibili.desktop",
  "out":"build",
  "resourcesExclude":["icon.png","icon.svg"]

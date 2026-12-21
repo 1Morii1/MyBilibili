@@ -218,7 +218,7 @@ func (a *app) watchSettings(c *ui.Context) {
 		a.options(c, "布局", []string{"经典宽屏", "沉浸"}, choose(p.Immersive, 1, 0), func(i int) { p.Immersive = i == 1 })
 		a.options(c, "侧栏宽度", []string{"自动", "300", "360", "420", "510"}, max(0, slices.Index([]int{0, 300, 360, 420, 510}, p.SideWidth)), func(i int) { p.SideWidth = []int{0, 300, 360, 420, 510}[i] })
 		sides := []string{"", "推荐", "选集", "评论"}
-		a.options(c, "默认侧栏", []string{"智能", "推荐", "选集", "评论"}, max(0, slices.Index(sides, p.FirstPanel)), func(i int) { p.FirstPanel = sides[i] })
+		a.options(c, "播放页默认定位", []string{"智能", "推荐", "选集", "评论"}, max(0, slices.Index(sides, p.FirstPanel)), func(i int) { p.FirstPanel = sides[i] })
 		a.flag(c, "播放器使用直角", &p.SquareVideo)
 	})
 }

@@ -23,7 +23,7 @@ var (
 	combineRgn    = gdi.NewProc("CombineRgn")
 )
 
-type placement struct{ x, y, w, h, cut, radius int }
+type placement struct{ x, y, w, h, cut, radius, top int }
 type Host struct {
 	parent, Handle uintptr
 	visible        bool
@@ -98,6 +98,13 @@ func (h *Host) clip(pos placement) {
 	if region == 0 {
 		return
 	}
+	if pos.top > 0 {
+		clip, _, _ := roundRect.Call(0, uintptr(pos.top), uintptr(pos.w+1), uintptr(pos.h+1), 0, 0)
+		if clip != 0 {
+			combineRgn.Call(region, region, clip, 1)
+			deleteObject.Call(clip)
+		}
+	}
 	if r := h.hole; r.right > r.left && r.bottom > r.top {
 		radius := uintptr(float64(2*h.holeRadius) * h.scaleX)
 		exclude, _, _ := roundRect.Call(uintptr(int(r.left)-pos.x), uintptr(int(r.top)-pos.y), uintptr(int(r.right)-pos.x+1), uintptr(int(r.bottom)-pos.y+1), radius, radius)
@@ -114,19 +121,24 @@ func (h *Host) clip(pos placement) {
 // A window region leaves the fullscreen controls exposed without resizing
 // the decoding surface when the pointer moves in and out.
 func (h *Host) Place(x, y, w, height, viewW, viewH, cut, radius float32) {
+	h.PlaceClipped(x, y, w, height, viewW, viewH, cut, radius, 0)
+}
+
+// The child HWND must stay below the sticky title bar as the page scrolls.
+func (h *Host) PlaceClipped(x, y, w, height, viewW, viewH, cut, radius, top float32) {
 	if h == nil || h.Handle == 0 {
 		return
 	}
 	var r rect
 	ok, _, _ := getClient.Call(h.parent, uintptr(unsafe.Pointer(&r)))
-	if ok == 0 || r.right <= 0 || r.bottom <= 0 || viewW <= 0 || viewH <= 0 || w < 2 || height < 2 {
+	if ok == 0 || r.right <= 0 || r.bottom <= 0 || viewW <= 0 || viewH <= 0 || w < 2 || height < 2 || y+height-cut <= top || y >= viewH {
 		h.Hide()
 		return
 	}
 	sx, sy := float64(r.right)/float64(viewW), float64(r.bottom)/float64(viewH)
 	px := func(v float32) int { return int(math.Round(float64(v) * sx)) }
 	py := func(v float32) int { return int(math.Round(float64(v) * sy)) }
-	pos := placement{px(x), py(y), px(x+w) - px(x), py(y+height) - py(y), py(cut), px(radius)}
+	pos := placement{px(x), py(y), px(x+w) - px(x), py(y+height) - py(y), py(cut), px(radius), max(0, py(top)-py(y))}
 	if pos == h.last && h.visible {
 		return
 	}

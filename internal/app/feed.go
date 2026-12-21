@@ -10,18 +10,20 @@ import (
 )
 
 const (
-	home    = "推荐"
-	region  = "分区"
-	hot     = "热门"
-	anime   = "番剧"
-	updates = "关注"
-	classic = "老片回顾"
-	later   = "稍后再看"
-	history = "历史"
-	cloud   = "云端历史"
-	fav     = "收藏"
-	search  = "搜索"
-	space   = "空间"
+	livePage   = "直播"
+	liveFollow = "关注的直播"
+	home       = "推荐"
+	region     = "分区"
+	hot        = "热门"
+	anime      = "番剧"
+	updates    = "关注"
+	classic    = "老片回顾"
+	later      = "稍后再看"
+	history    = "历史"
+	cloud      = "云端历史"
+	fav        = "收藏"
+	search     = "搜索"
+	space      = "空间"
 )
 
 type route struct {
@@ -29,6 +31,8 @@ type route struct {
 	id                int64
 }
 type item struct {
+	tags     []string
+	room     int64
 	shelf    *bili.Shelf
 	playlist *bili.Season
 	source   *creatorPage
@@ -121,7 +125,7 @@ func (a *app) more(f *feed) {
 		f.more = false
 		return
 	}
-	if (f.kind == later || f.kind == classic || f.kind == updates || f.kind == cloud || f.kind == fav) && !a.api.LoggedIn() {
+	if (f.kind == liveFollow || f.kind == later || f.kind == classic || f.kind == updates || f.kind == cloud || f.kind == fav) && !a.api.LoggedIn() {
 		f.err = "登录后即可查看" + f.kind
 		return
 	}
@@ -142,6 +146,20 @@ func (a *app) more(f *feed) {
 
 		switch r.kind {
 
+		case livePage, liveFollow:
+			var rooms []bili.LiveRoom
+			if r.kind == liveFollow {
+				rooms, more, err = a.api.LiveFollowing(ctx, next.page)
+			} else if r.term != "" {
+				rooms, more, err = a.api.SearchLive(ctx, r.term, next.page)
+			} else {
+				rooms, more, err = a.api.LiveRecommend(ctx, next.page)
+			}
+			for _, room := range rooms {
+				if room.RoomID > 0 {
+					items = append(items, liveItem(room))
+				}
+			}
 		case region:
 			videos, more, err = a.api.RegionFeed(ctx, int(r.id), next.page)
 		case search:
@@ -197,7 +215,7 @@ func (a *app) more(f *feed) {
 
 			before := len(f.items)
 			for _, it := range items {
-				if it.Invalid || it.BVID == "" && it.Season == 0 && it.EPID == 0 {
+				if it.Invalid || it.BVID == "" && it.Season == 0 && it.EPID == 0 && it.room == 0 {
 					continue
 				}
 				key := it.key()
@@ -212,6 +230,9 @@ func (a *app) more(f *feed) {
 	}()
 }
 func (it item) key() string {
+	if it.room > 0 {
+		return fmt.Sprint("live", it.room)
+	}
 	if it.Season != 0 {
 		return fmt.Sprint("ss", it.Season)
 	}
@@ -224,6 +245,9 @@ func (it item) caption() string {
 	parts := []string{}
 	if it.Owner.Name != "" {
 		parts = append(parts, it.Owner.Name)
+	}
+	if it.room > 0 {
+		return fmt.Sprintf("%s  ·  %s 人气", it.Owner.Name, count(it.Stat.View))
 	}
 	if it.Stat.View > 0 {
 		parts = append(parts, count(it.Stat.View)+" 播放")

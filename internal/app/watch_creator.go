@@ -69,7 +69,7 @@ func (a *app) seasonHeading(c *ui.Context, p *watch) {
 		ui.Box(c).Absolute().Bottom(0).Left(0).Height(2).WidthPercent(100 * float32(current) / float32(n)).Background(a.accent)
 	})
 	if b.Clicked() {
-		p.side = "合集"
+		p.side = choose(p.side == "合集", "推荐", "合集")
 		p.list = ui.ListState{}
 		p.scrollEpisode()
 	}
@@ -139,7 +139,7 @@ func (a *app) watchAuthor(c *ui.Context, p *watch, compact bool) {
 			})
 			if mid > 0 {
 				if a.button(c, "mail", "发消息", false) {
-					c.OpenURL(fmt.Sprintf("https://message.bilibili.com/#/whisper/%d", mid))
+					a.openInbox("私信", mid, name)
 				}
 				a.profilePopover(c, p, avatar)
 			}

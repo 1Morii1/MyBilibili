@@ -21,6 +21,7 @@ func (a *app) dismiss() {
 		a.save()
 	}
 	a.commentImage = nil
+	a.inbox = nil
 	a.modal = ""
 	a.qr = nil
 	a.status = ""
@@ -173,7 +174,7 @@ func (a *app) interact(p *watch, action string) {
 			a.notify(choose(target, "已点赞", "已取消点赞"))
 		})
 	case "投币":
-		a.change(func(ctx context.Context) error { return a.api.CoinVideo(ctx, p.BVID, 1, false) }, func() { p.rel.Coins++; a.notify("已投 1 枚硬币") })
+		a.change(func(ctx context.Context) error { return a.api.CoinVideo(ctx, p.BVID, 1, false) }, func() { p.rel.Coins++; p.Stat.Coin++; a.notify("已投 1 枚硬币") })
 	case later:
 		remove := a.current.kind == later
 		a.change(func(ctx context.Context) error {
@@ -242,6 +243,10 @@ func (a *app) dialog(c *ui.Context) {
 			a.showCommentPicture(c)
 			return
 		}
+		if a.modal == "消息中心" && a.inbox != nil {
+			a.inboxView(c, a.inbox)
+			return
+		}
 		if a.modal == "全部关注" {
 			a.peopleDialog(c)
 			return
@@ -292,6 +297,27 @@ func (a *app) dialog(c *ui.Context) {
 						}
 					}
 				})
+			case "更多导航":
+				if a.pill(c, "分区", false) {
+					a.present("分区")
+				}
+				if a.pill(c, "直播", false) {
+					a.goTo(route{kind: livePage}, true)
+				}
+				if a.pill(c, "大会员", false) {
+					a.present("大会员")
+				}
+				if a.pill(c, "消息中心", false) {
+					a.openInbox("回复我的", 0, "")
+				}
+				if a.pill(c, "关注动态", false) {
+					a.goTo(route{kind: updates}, true)
+				}
+				if a.pill(c, "创作中心", false) {
+					a.openStudio()
+				}
+			case "大会员", "创作中心":
+				a.accountTools(c)
 			case "我的账号":
 				ac := a.api.CurrentAccount()
 				ui.Text(c, fmt.Sprintf("%s   ·   Lv.%d", ac.Name, ac.Level)).FontSize(16)

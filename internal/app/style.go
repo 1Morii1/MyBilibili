@@ -26,6 +26,8 @@ func barSymbol(path string, solid bool) *ui.SVG {
 }
 
 var icons = map[string]*ui.SVG{
+	"coin":       glyph("M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0ZM7 8h10m-5 0v10m-4-3v-4h8v4"),
+	"share":      glyph("M13 4l9 8-9 8v-5c-5 0-8 2-11 5 1-8 4-11 11-11z"),
 	"thumb":      glyph("M8 20H3V10h5zm0-10 5-8q3 0 2 5l-.5 2H20q2 0 1.5 3L20 19q-.3 2-3 2H8Z"),
 	"barPlay":    barSymbol(`<path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l12-7.4c.6-.4.6-1.3 0-1.7l-12-7.4C7.9 3.3 7 3.8 7 4.6z"/>`, true),
 	"barPause":   barSymbol(`<rect x="5.5" y="4" width="4.5" height="16" rx="1.4"/><rect x="14" y="4" width="4.5" height="16" rx="1.4"/>`, true),

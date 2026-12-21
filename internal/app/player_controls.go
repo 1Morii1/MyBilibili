@@ -138,7 +138,7 @@ func (a *app) controls(c *ui.Context, p *watch, pos time.Duration, rect ui.Rect)
 	chapter := take(64, len(p.info.Chapters) > 0)
 	accel := take(52, p.vp != nil && p.vp.mp != nil && p.pb.DASH != nil)
 	clear := take(84, true)
-	composer := take(151, a.full || a.theater || a.pref.Immersive)
+	composer := take(151, a.full || a.theater)
 	needMore := !quality || !dm || !speed || !subtitle || !dmSet || !audio
 	if needMore {
 		space -= 35

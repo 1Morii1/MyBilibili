@@ -64,7 +64,7 @@ func nativeCheck() error {
 				return
 			}
 			if p != nil && p.vp != nil {
-				if step == 10 {
+				if step == 12 {
 					if p.vp.mp != nil || p.vp.mf == nil || p.fallbackMessage == "" {
 						finish(fmt.Errorf("missing DLL did not trigger fallback"))
 						return
@@ -153,6 +153,23 @@ func nativeCheck() error {
 						a.toggleTheater()
 					case 9:
 						a.toggleTheater()
+						p.page.Y = 10000
+					case 10:
+						if p.page.Y < 620 {
+							p.page.Y = 10000
+							step--
+							break
+						}
+						if p.vp.host.Placed() {
+							finish(fmt.Errorf("video covered comments at offset %.1f", p.page.Y))
+							return
+						}
+						p.page.Y = 0
+					case 11:
+						if !p.vp.host.Placed() {
+							finish(fmt.Errorf("video did not return after scroll"))
+							return
+						}
 						a.mpvDLL = dir + "/missing.dll"
 						a.stream(p, 0, s.Position)
 					}

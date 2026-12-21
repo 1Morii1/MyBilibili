@@ -171,8 +171,8 @@ func (a *app) authorActions(c *ui.Context, u *authorProfile) {
 	if u.ready && a.pill(c, choose(u.changing, "处理中", choose(u.IsFollowing, "已关注", "＋ 关注")), !u.IsFollowing) {
 		a.follow(u)
 	}
-	if a.pill(c, "私信 ↗", false) {
-		c.OpenURL(fmt.Sprintf("https://message.bilibili.com/#/whisper/%d", u.MID))
+	if a.pill(c, "私信", false) {
+		a.openInbox("私信", u.MID, u.Name)
 	}
 }
 func (a *app) creatorTabs(c *ui.Context, f *feed, p *creatorPage, pad, width float32, stuck bool) {

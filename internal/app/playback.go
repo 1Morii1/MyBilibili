@@ -13,19 +13,23 @@ import (
 )
 
 type watch struct {
-	author          authorProfile
-	recent          []item
-	recentBusy      bool
-	recentErr       string
-	episodes        []item
-	hoverAt         time.Time
-	hoverCard       bool
-	leaveAt         time.Time
-	chat            discussion
-	bar             playerBar
-	audioOverride   int
-	forceLegacy     bool
-	fallbackMessage string
+	page, rail               ui.ScrollState
+	reply                    replyEditor
+	expandDesc, jumpComments bool
+	liveRoom                 int64
+	author                   authorProfile
+	recent                   []item
+	recentBusy               bool
+	recentErr                string
+	episodes                 []item
+	hoverAt                  time.Time
+	hoverCard                bool
+	leaveAt                  time.Time
+	chat                     discussion
+	bar                      playerBar
+	audioOverride            int
+	forceLegacy              bool
+	fallbackMessage          string
 	item
 	ctx                        context.Context
 	cancel                     context.CancelFunc
@@ -63,7 +67,7 @@ func (a *app) resume(it item) time.Duration {
 	return 0
 }
 func (a *app) checkpoint(p *watch) {
-	if p.vp == nil {
+	if p.vp == nil || p.liveRoom > 0 {
 		return
 	}
 	pos := p.vp.live.Position()
@@ -76,6 +80,7 @@ func (a *app) checkpoint(p *watch) {
 	}
 	it := p.item
 	it.playlist = nil
+	it.tags = nil
 	it.source = nil
 	it.Dynamic = nil
 	it.Desc = ""
@@ -143,6 +148,10 @@ func (a *app) open(it item) {
 	ctx, cancel := context.WithCancel(a.ctx)
 	p := &watch{ctx: ctx, cancel: cancel, item: it, loading: true, side: "推荐", sub: -1}
 	a.watch = p
+	if it.room > 0 {
+		a.startRoom(p)
+		return
+	}
 	p.paused = a.pref.StartPaused
 	if a.pref.StartFullscreen && !a.full {
 		a.fullscreen(true)
@@ -189,9 +198,14 @@ func (a *app) open(it item) {
 				if side == "选集" && len(p.episodes) > 0 && len(parts) <= 1 {
 					p.side = "合集"
 				}
-				if side == "评论" {
-					a.comments(p)
-				}
+
+			}
+			if p.side == "评论" {
+				p.jumpComments = true
+				p.side = "推荐"
+			}
+			if !p.commentsBusy && p.AID > 0 {
+				a.comments(p)
 			}
 			p.scrollEpisode()
 			a.stream(p, 0, choose(a.pref.NoResume, time.Duration(0), a.resume(v)))
@@ -223,6 +237,7 @@ func details(ctx context.Context, svc bili.Service, it item) (item, []item, erro
 		}
 		src := it
 		it.Video = d.Video
+		it.tags = d.Tags
 		if it.EPID == 0 {
 			for _, pg := range d.Pages {
 				part := item{Video: d.Video}

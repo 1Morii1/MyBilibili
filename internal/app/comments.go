@@ -22,7 +22,6 @@ type discussion struct {
 	guest     bool
 	threads   map[int64]*replyThread
 	expanded  map[int64]bool
-	list      ui.ListState
 }
 
 func appendDistinct(dst, src []bili.Comment) []bili.Comment {
@@ -68,11 +67,12 @@ func (a *app) comments(p *watch) {
 				p.commentErr = problem(err)
 				return
 			}
+			before := len(p.comments)
 			p.comments = appendDistinct(p.comments, page.Items)
 			p.chat.total = max(p.chat.total, page.Total)
 			p.chat.guest = page.GuestLimited && !a.api.LoggedIn()
 			p.nextComment = page.NextOffset
-			p.moreComments = page.HasMore && offset != page.NextOffset && page.NextOffset != ""
+			p.moreComments = len(p.comments) > before && page.HasMore && offset != page.NextOffset && page.NextOffset != ""
 		})
 	}()
 }
@@ -122,12 +122,19 @@ func (a *app) commentPanel(c *ui.Context, p *watch, width float32) {
 		w, _ := c.Size()
 		width = w - 50
 	}
-	// Let the list own the scroll position independently of 推荐 and 选集.
-	a.pane(ui.Column(c.Key("discussion")).Grow(1).MinHeight(0).Clip().AlignItems(ui.Stretch), 14).Children(func() {
+	panel := ui.Column(c.Key("discussion")).Shrink(0).Padding(12, 14, 18, 14).AlignItems(ui.Stretch).Background(a.watchSurface()).Border(1, a.rim).Radius(13)
+	if p.jumpComments || p.side == "评论" {
+		panel.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollStart})
+		p.jumpComments = false
+		if p.side == "评论" {
+			p.side = "推荐"
+		}
+	}
+	panel.Children(func() {
 		ui.Row(c.Key("order")).Height(42).PaddingX(11).AlignItems(ui.Center).Gap(4).Children(func() {
 			total := max(p.Stat.Reply, chat.total, int64(len(p.comments)))
-			ui.Text(c, "评论 "+count(total)).FontWeight(650).FontSize(13).TextColor(a.ink).SingleLine()
-			ui.Box(c).Grow(1)
+			ui.Text(c, "评论").Font(a.titleFont()).FontWeight(600).FontSize(22).TextColor(a.ink)
+			ui.Text(c, count(total)).FontSize(13).TextColor(a.sub).Margin(2, 15, 0, 4)
 			for i, name := range []string{"最热", "最新"} {
 				active := (chat.sort == 2) == (i == 1)
 				b := ui.ButtonBase(c.Key(i)).Height(26).Radius(8).PaddingX(8).Center().Label(name)
@@ -141,11 +148,12 @@ func (a *app) commentPanel(c *ui.Context, p *watch, width float32) {
 					a.sortComments(p, 3-i)
 				}
 			}
+			ui.Box(c).Grow(1)
 			if a.button(c, "refresh", "刷新评论", false) {
 				a.sortComments(p, chat.sort)
 			}
 		})
-		ui.Box(c).Height(1).Background(a.well)
+		a.commentEditor(c, p)
 		rows := make([]replyRow, 0, len(p.comments)*2)
 		for i := range p.comments {
 			cm := &p.comments[i]
@@ -162,19 +170,7 @@ func (a *app) commentPanel(c *ui.Context, p *watch, width float32) {
 				rows = append(rows, replyRow{i, -1, true})
 			}
 		}
-		chat.list.KeepOffset = true
-		chat.list.Key = func(i int) any {
-			if i >= len(rows) {
-				return "end"
-			}
-			r := rows[i]
-			return r
-		}
-		_, last := chat.list.Visible()
-		if last >= len(rows)-2 && last >= 0 && p.moreComments && !p.commentsBusy && p.commentErr == "" {
-			a.comments(p)
-		}
-		ui.List(c.Key(fmt.Sprintf("comments-%d", chat.gen)), &chat.list, len(rows)+1, func(i int) {
+		render := func(i int) {
 			if i >= len(rows) {
 				a.commentFooter(c, p)
 				return
@@ -183,7 +179,7 @@ func (a *app) commentPanel(c *ui.Context, p *watch, width float32) {
 			cm := &p.comments[r.root]
 			th := chat.threads[cm.RPID]
 			if r.footer {
-				ui.Row(c.Key("thread-btns")).Height(36).PaddingX(12).Gap(15).AlignItems(ui.Center).Children(func() {
+				ui.Row(c.Key(fmt.Sprintf("thread-btns-%d", cm.RPID))).Height(36).PaddingX(68).Gap(15).AlignItems(ui.Center).Children(func() {
 					if th == nil || !th.open {
 						if a.actionText(c, fmt.Sprintf("查看 %d 条回复  ›", max(cm.ReplyCount, int64(len(cm.PreviewReplies)))), a.blue) {
 							if th == nil {
@@ -217,8 +213,11 @@ func (a *app) commentPanel(c *ui.Context, p *watch, width float32) {
 					cm = &cm.PreviewReplies[r.child]
 				}
 			}
-			a.commentEntry(c.Key(i), p, cm, r.child >= 0, width)
-		}).Grow(1).MinHeight(0)
+			a.commentEntry(c.Key(i), p, cm, r.child >= 0, width, p.comments[r.root].RPID)
+		}
+		for i := range len(rows) + 1 {
+			render(i)
+		}
 	})
 }
 func (a *app) actionText(c *ui.Context, label string, col ui.Color) bool {
@@ -237,6 +236,10 @@ func (a *app) commentFooter(c *ui.Context, p *watch) {
 				a.comments(p)
 			}
 		case p.moreComments:
+			sentinel := ui.Box(c.Key("auto-page")).Height(1).Width(20)
+			if sentinel.InView() && a.dispatch != nil && !p.commentsBusy && p.commentErr == "" {
+				a.comments(p)
+			}
 			if a.actionText(c, "加载更多", a.blue) {
 				a.comments(p)
 			}
@@ -251,11 +254,11 @@ func (a *app) commentFooter(c *ui.Context, p *watch) {
 		}
 	})
 }
-func (a *app) commentEntry(c *ui.Context, p *watch, cm *bili.Comment, nested bool, width float32) {
+func (a *app) commentEntry(c *ui.Context, p *watch, cm *bili.Comment, nested bool, width float32, root int64) {
 	compact := width < 330
 	indent := float32(0)
 	if nested {
-		indent = choose(compact, float32(18), 38)
+		indent = choose(compact, float32(18), 58)
 	}
 	size := choose(nested, float32(12.8), 14)
 	ui.Column(c).Padding(0, 11, 0, 11+indent).Children(func() {
@@ -264,70 +267,81 @@ func (a *app) commentEntry(c *ui.Context, p *watch, cm *bili.Comment, nested boo
 		}
 		row := ui.Column(c).Gap(5).Padding(choose(nested, float32(7), 12), choose(nested, float32(8), 1), 7, choose(nested, float32(8), 1))
 		if nested {
-			row.Background(a.well).Radius(7)
+			row.Padding(9, 8, 10, 8)
 		}
 		row.Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-				a.face(c, cm.Author, cm.Avatar, choose(nested, float32(21), 29))
-				user := ui.Text(c, cm.Author).FontSize(size - 1).TextColor(choose(cm.VIP, ui.Hex("#fb7299"), a.ink)).FontWeight(600).Shrink(1).MinWidth(0).SingleLine().Tooltip(cm.Author)
-				if cm.MID > 0 && user.Cursor(ui.CursorPointer).Clicked() {
-					a.goTo(route{kind: space, id: cm.MID, label: cm.Author}, true)
-				}
-				badge := func(text string, color ui.Color) {
-					ui.Text(c, text).FontSize(10).FontWeight(600).TextColor(color).Padding(2, 4).Radius(4).Background(color.Alpha(.13))
-				}
-				if cm.MID > 0 && cm.MID == p.Owner.MID {
-					badge("UP", a.blue)
-				}
-				if cm.Pinned {
-					badge("置顶", a.blue)
-				}
-				if cm.Level > 0 && !nested {
-					badge(fmt.Sprintf("LV%d", cm.Level), choose(cm.Level >= 5, ui.Hex("#f58547"), a.sub))
-				}
-			})
-			long := utf8.RuneCountInString(cm.Content) > 95 || strings.Count(cm.Content, "\n") >= 4
-			maxLines := 0
-			if long && !p.chat.expanded[cm.RPID] {
-				maxLines = 5
-			}
-			a.commentBody(c, *cm, size, maxLines)
-			if long && a.actionText(c, choose(maxLines > 0, "展开全文", "收起全文"), a.blue) {
-				p.chat.expanded[cm.RPID] = maxLines > 0
-			}
-			if len(cm.Pictures) > 0 {
-				ui.Row(c.Key("pictures")).Gap(4).Wrap().Children(func() {
-					for i, pic := range cm.Pictures {
-						side := min(86, (width-indent-55)/3)
-						b := ui.ButtonBase(c.Key(i)).Size(side, side).Clip().Radius(7).Background(a.well).Label("查看评论图片")
-						b.Children(func() {
-							if img := a.picture(pic.URL, 96); img != nil {
-								fill(ui.Image(c, img)).Fit(ui.Cover)
-							}
-						})
-						if b.Clicked() {
-							a.openCommentImage(pic.URL)
-						}
+			sizeFace := choose(nested, float32(28), 42)
+			ui.Box(c).Absolute().Left(3).Top(12).Children(func() { a.face(c, cm.Author, cm.Avatar, sizeFace) })
+			ui.Column(c).Margin(0, 0, 0, sizeFace+16).Gap(7).Children(func() {
+				ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
+					user := ui.Text(c, cm.Author).FontSize(size - 1).TextColor(choose(cm.VIP, ui.Hex("#fb7299"), a.ink)).FontWeight(600).Shrink(1).MinWidth(0).SingleLine().Tooltip(cm.Author)
+					if cm.MID > 0 && user.Cursor(ui.CursorPointer).Clicked() {
+						a.goTo(route{kind: space, id: cm.MID, label: cm.Author}, true)
+					}
+					badge := func(text string, color ui.Color) {
+						ui.Text(c, text).FontSize(10).FontWeight(600).TextColor(color).Padding(2, 4).Radius(4).Background(color.Alpha(.13))
+					}
+					if cm.MID > 0 && cm.MID == p.Owner.MID {
+						badge("UP", a.blue)
+					}
+					if cm.Pinned {
+						badge("置顶", a.blue)
+					}
+					if cm.Level > 0 && !nested {
+						badge(fmt.Sprintf("LV%d", cm.Level), choose(cm.Level >= 5, ui.Hex("#f58547"), a.sub))
 					}
 				})
-			}
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Height(21).Children(func() {
-				text := cm.Location
-				if !cm.Created.IsZero() {
-					text = strings.TrimSpace(ageOf(item{Video: bili.Video{PubDate: cm.Created}}) + "  " + text)
+				long := utf8.RuneCountInString(cm.Content) > 95 || strings.Count(cm.Content, "\n") >= 4
+				maxLines := 0
+				if long && !p.chat.expanded[cm.RPID] {
+					maxLines = 5
 				}
-				ui.Text(c, text).FontSize(11).TextColor(a.sub).SingleLine().MinWidth(0).Grow(1)
-				like := ui.ButtonBase(c.Key("like")).AlignItems(ui.Center).Height(21).Gap(4).Label(choose(cm.Liked, "取消点赞评论", "点赞评论"))
-				col := choose(cm.Liked || like.Hovered(), a.blue, a.sub)
-				like.Children(func() { icon(c, "thumb", 14, col); ui.Text(c, count(cm.Likes)).FontSize(11.5).TextColor(col) })
-				if like.Clicked() {
-					if !a.api.LoggedIn() {
-						a.login()
-						return
+				a.commentBody(c, *cm, size, maxLines)
+				if long && a.actionText(c, choose(maxLines > 0, "展开全文", "收起全文"), a.blue) {
+					p.chat.expanded[cm.RPID] = maxLines > 0
+				}
+				if len(cm.Pictures) > 0 {
+					ui.Row(c.Key("pictures")).Gap(4).Wrap().Children(func() {
+						for i, pic := range cm.Pictures {
+							side := min(146, (width-indent-120)/3)
+							b := ui.ButtonBase(c.Key(i)).Size(side, side).Clip().Radius(7).Background(a.well).Label("查看评论图片")
+							b.Children(func() {
+								if img := a.picture(pic.URL, 256); img != nil {
+									fill(ui.Image(c, img)).Fit(ui.Cover)
+								}
+							})
+							if b.Clicked() {
+								a.openCommentImage(pic.URL)
+							}
+						}
+					})
+				}
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Height(21).Children(func() {
+					text := cm.Location
+					if !cm.Created.IsZero() {
+						text = strings.TrimSpace(cm.Created.Format("2006-01-02 15:04") + "  " + text)
 					}
-					liked, id := !cm.Liked, cm.RPID
-					a.change(func(ctx context.Context) error { return a.api.LikeComment(ctx, p.AID, id, liked) }, func() { p.setLiked(id, liked) })
-				}
+					ui.Text(c, text).FontSize(11).TextColor(a.sub).SingleLine().MinWidth(0).Shrink(1).Margin(0, 12)
+					like := ui.ButtonBase(c.Key("like")).AlignItems(ui.Center).Height(21).Gap(4).Label(choose(cm.Liked, "取消点赞评论", "点赞评论"))
+					col := choose(cm.Liked || like.Hovered(), a.blue, a.sub)
+					like.Children(func() { icon(c, "thumb", 14, col); ui.Text(c, count(cm.Likes)).FontSize(11.5).TextColor(col) })
+					if like.Clicked() {
+						if !a.api.LoggedIn() {
+							a.login()
+							return
+						}
+						liked, id := !cm.Liked, cm.RPID
+						a.change(func(ctx context.Context) error { return a.api.LikeComment(ctx, p.AID, id, liked) }, func() { p.setLiked(id, liked) })
+					}
+					if a.actionText(c, "回复", a.sub) {
+						p.reply.target = cm.Author
+						p.reply.root = root
+						p.reply.parent = cm.RPID
+						p.reply.focus = true
+						p.jumpComments = true
+						c.After(0)
+					}
+				})
 			})
 		})
 	})

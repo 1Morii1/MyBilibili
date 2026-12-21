@@ -152,9 +152,10 @@ func (a *app) dmMenu(c *ui.Context, p *watch) {
 }
 func (a *app) composeBar(c *ui.Context, p *watch, width, z float32) {
 	ui.Row(c.Key("danmaku-input")).Width(width).Height(30*z).Radius(8).Clip().Background(white.Alpha(.14)).Border(1, white.Alpha(.18)).AlignItems(ui.Center).Children(func() {
-		input := ui.TextInputBase(c.Key("text"), &p.bar.draft).Bind(&p.bar.input).MinWidth(0).Grow(1).PaddingX(8).Placeholder("发一条友好的弹幕吧").PlaceholderColor(white.Alpha(.52)).TextColor(white).FontSize(12 * z).Label("弹幕输入框")
+		fg := choose(a.full || a.theater, white, a.ink)
+		input := ui.TextInputBase(c.Key("text"), &p.bar.draft).Bind(&p.bar.input).MinWidth(0).Grow(1).PaddingX(8).Placeholder("发一条友好的弹幕吧").PlaceholderColor(fg.Alpha(.52)).TextColor(fg).FontSize(12 * z).Label("弹幕输入框")
 		text := strings.TrimSpace(p.bar.draft)
-		blocked := text == "" || p.bar.sending
+		blocked := text == "" || p.bar.sending || p.vp == nil || p.CID <= 0
 		send := ui.ButtonBase(c.Key("send")).Height(30 * z).Center().PaddingX(9).Disabled(blocked).Label("发送弹幕").Background(choose(blocked, white.Alpha(.1), a.accent))
 		send.Children(func() { ui.Text(c, choose(p.bar.sending, "…", "发送")).FontSize(12 * z).TextColor(white) })
 		if !blocked && (send.Clicked() || input.Submitted() && !input.Composing()) {

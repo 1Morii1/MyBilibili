@@ -6,17 +6,12 @@ import "github.com/egoist/mygo/ui"
 const (
 	watchHeader    = 60
 	watchTop       = 12
-	watchBottom    = 22
-	watchTitle     = 30
-	watchCaption   = 18
-	watchGap       = 11
-	watchActions   = 37
 	controlsHeight = 62
-	watchChrome    = watchHeader + watchTop + watchBottom + watchTitle + watchCaption + 3*watchGap + watchActions
+	watchChrome    = watchHeader + watchTop + 66 + 104
 )
 
 type watchLayout struct {
-	padding, gap, sidebar, description, below float32
+	padding, gap, sidebar, below float32
 }
 
 // Prefer the decoder's display size, then the selected track while it opens.
@@ -35,7 +30,7 @@ func (p *watch) displayAspect() float32 {
 	return 16.0 / 9
 }
 
-func layoutForWatch(w, h, aspect float32, hasDesc bool) watchLayout {
+func layoutForWatch(w, h, aspect float32) watchLayout {
 	l := watchLayout{padding: min(36, max(14, w*.0125)), gap: min(24, max(14, w*.013))}
 	inner := w - 2*l.padding
 	pictureH := h - watchChrome
@@ -45,17 +40,8 @@ func layoutForWatch(w, h, aspect float32, hasDesc bool) watchLayout {
 		l.below = free
 		return l
 	}
-	minSide := min(480, max(252, w*.185))
+	minSide := max(252, min(465, w*.232))
 	maxSide := min(510, max(270, w*.24))
-	// Budget space for the inline description only when it will fit under
-	// the picture. The full text is always available through 简介.
-	if hasDesc && h >= 730 {
-		slack := pictureH - (inner-l.gap-maxSide)/aspect - watchGap
-		if slack >= 34 {
-			l.description = min(64, slack)
-			pictureH -= l.description + watchGap
-		}
-	}
 	l.sidebar = min(maxSide, max(minSide, inner-l.gap-pictureH*aspect))
 	return l
 }

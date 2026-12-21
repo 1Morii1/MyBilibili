@@ -49,7 +49,7 @@ func (a *app) frontHeader(c *ui.Context) {
 	if a.watch != nil {
 		pad = min(36, max(14, w*.0125))
 	}
-	if a.modal == "" && (a.watch == nil || !c.Focused(a.watch.bar.input)) && !c.Focused(a.search) && c.Shortcut(0, ui.KeySlash) {
+	if a.modal == "" && (a.watch == nil || (!c.Focused(a.watch.bar.input) && !c.Focused(a.watch.reply.input))) && !c.Focused(a.search) && c.Shortcut(0, ui.KeySlash) {
 		a.focus = true
 	}
 	ui.Row(c.Key("front-title")).Height(60).DragWindow().Padding(0, 145, 0, pad).Gap(11).AlignItems(ui.Center).Children(func() {
@@ -76,7 +76,7 @@ func (a *app) frontHeader(c *ui.Context) {
 			width = min(370, max(180, w-760))
 		}
 		if w < 1030 {
-			width = 200
+			width = choose(w < 925, float32(164), 200)
 		}
 		a.pane(ui.Row(c.Key("compact-search")).Height(42).Gap(11).PaddingX(15).Width(width).AlignItems(ui.Center), 22).Children(func() {
 			send := ui.ButtonBase(c.Key("find")).Size(18, 24).Center().Label("搜索")
@@ -105,14 +105,14 @@ func (a *app) frontHeader(c *ui.Context) {
 				a.present("分区")
 			}
 			if w >= 1280 {
-				if a.button(c, "tv", "直播 · 网页", false) {
-					c.OpenURL("https://live.bilibili.com/")
+				if a.button(c, "tv", "直播", a.current.kind == livePage) {
+					a.goTo(route{kind: livePage}, true)
 				}
-				if a.button(c, "vip", "大会员 · 网页", false) {
-					c.OpenURL("https://account.bilibili.com/big")
+				if a.button(c, "vip", "大会员", false) {
+					a.present("大会员")
 				}
-				if a.button(c, "mail", "消息 · 网页", false) {
-					c.OpenURL("https://message.bilibili.com/")
+				if a.button(c, "mail", "消息中心", false) {
+					a.openInbox("回复我的", 0, "")
 				}
 			}
 			if w >= 925 && a.button(c, "moments", "关注动态", a.current.kind == updates) {
@@ -121,8 +121,11 @@ func (a *app) frontHeader(c *ui.Context) {
 			if a.button(c, "history", "观看历史", false) {
 				a.goTo(route{kind: history}, true)
 			}
-			if w >= 1320 && a.button(c, "creator", "创作中心 · 网页", false) {
-				c.OpenURL("https://member.bilibili.com/platform/home")
+			if w >= 1280 && a.button(c, "creator", "创作中心", false) {
+				a.openStudio()
+			}
+			if w < 1280 && a.button(c, "dots", "更多导航", false) {
+				a.present("更多导航")
 			}
 			ui.Box(c).Size(1, 15).Background(a.ink.Alpha(.14))
 			if a.button(c, "star", "我的收藏", false) {
